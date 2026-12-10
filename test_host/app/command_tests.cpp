@@ -83,6 +83,9 @@ TEST_CASE("Command evaluate rejects unknown profile", "[Command]") {
   JsonReader reader(json);
   std::string_view error = Command::evaluate(reader);
   REQUIRE_FALSE(error.empty());
+  // The real cause must be reported, not a missing later key (position).
+  REQUIRE(error.find("Unknown data profile: invalid_profile") !=
+          std::string_view::npos);
 }
 
 TEST_CASE("Command evaluate rejects missing fields", "[Command]") {

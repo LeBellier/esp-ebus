@@ -913,7 +913,12 @@ std::string_view Command::evaluate(ebus::detail::JsonReader& reader,
             }
             return true;
           });
-          if (!has_name) {
+          // A field-level error (e.g. unknown profile) stops forEachField
+          // early, so later keys are never seen: keep that error instead of
+          // reporting a misleading "missing field".
+          if (error) {
+            // keep the original error
+          } else if (!has_name) {
             snprintf(command_eval_error_buf, sizeof(command_eval_error_buf),
                      "Missing required field: fields[%d].name", field_index);
             error = command_eval_error_buf;
