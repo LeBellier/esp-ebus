@@ -48,7 +48,7 @@ A HA profile holds at most **5 key/value pairs** (`max_key_value_pairs`), which 
 
 ### Other files – `profiles/data_profiles_user.json`
 
-The installer and unused archives also need extra data profiles, in addition to the HA profiles above:
+The installer and unused archives also need extra data profiles, in addition to the HA profiles above. Data profiles are compiled into the firmware: create `profiles/data_profiles_user.json` (git-ignored, see `profiles/data_profiles_user.json.example`), then rebuild and flash. Until then, uploading these archives fails with `Unknown data profile: <name>` (older firmware wrongly reported `Missing required field: fields[0].position`).
 
 | Profile | Datatype | Unit | Divider | Digits | Min / max | Needed by |
 |---|---|---|---|---|---|---|
@@ -99,7 +99,7 @@ Verified on a real WTC 25-A: `NormalSetTemp`, `ReducedSetTemp`, `StartOfHoliday.
 | ReducedSetTemp | 172 | Reduced temperature setpoint | `35090203080002` | `350903040800` | INT16 /10 | °C | user |
 | FrostProtection | 173 | Room frost protection | `35090203140A02` | `35090304140A` | INT16 /10 | °C | user |
 | SummerWinterChangeOverTemperature | 174 | Summer / winter changeover temperature | `35090203160102` | `350903041601` | INT16 /10 | °C | user |
-| Gradient | 175 | Heating curve slope | `350902030E0102` | `350903040E01` | INT16 /10 |  | user |
+| Gradient | 175 | Heating curve slope | `350902030E0102` | `350903040E01` | INT16 /10 | 2.5…40 (read 8.0 on the reference installation, 10/12/2026; same scale as the boiler parameter P 22, factory 12.5) | user |
 
 ## User parameters – holiday
 
