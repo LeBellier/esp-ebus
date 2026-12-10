@@ -14,6 +14,8 @@ void AppConfig::reset() {
   network.wifi_ssid = "ebus-test";
   network.wifi_password = "lectronz";
   network.ap_password = "ebusebus";
+  network.wifi_reboot_timeout_min =
+      app::limits::Network::wifi_reboot_timeout_default_min;
   sntp.server = "pool.ntp.org";
   sntp.timezone = "UTC0";
   bus.address = "ff";
@@ -28,6 +30,10 @@ void AppConfig::reset() {
 bool AppConfig::isValid() const {
   // 1. Required network credentials
   if (network.wifi_ssid.empty()) return false;
+
+  if (network.wifi_reboot_timeout_min >
+      app::limits::Network::wifi_reboot_timeout_max_min)
+    return false;
 
   // 2. PWM
   if (pwm.value < app::limits::Pwm::min || pwm.value > app::limits::Pwm::max)
@@ -85,7 +91,8 @@ bool AppConfig::isKnownFlatKey(std::string_view key) {
   return key == "wifiSsid" || key == "wifiPassword" || key == "wifiBssid" ||
          key == "apModePassword" || key == "staticIPEnabled" ||
          key == "ipAddress" || key == "gateway" || key == "netmask" ||
-         key == "dns1" || key == "dns2" || key == "sntpEnabled" ||
+         key == "dns1" || key == "dns2" || key == "wifiRebootTimeout" ||
+         key == "sntpEnabled" ||
          key == "sntpServer" || key == "sntpTimezone" || key == "pwmValue" ||
          key == "ebusAddress" || key == "busWindow" || key == "systemInquiry" ||
          key == "systemResponse" || key == "scanOnStartup" ||
@@ -140,6 +147,8 @@ bool AppConfig::mergeFlatJson(
         network.dns1.assign(value);
       } else if (key == "dns2") {
         network.dns2.assign(value);
+      } else if (key == "wifiRebootTimeout") {
+        assignFlatU16(network.wifi_reboot_timeout_min, value);
       } else if (key == "sntpEnabled") {
         sntp.enabled = parseFlatBool(value);
       } else if (key == "sntpServer") {
@@ -216,6 +225,9 @@ void AppConfig::collectDrift(const AppConfig& live, const AppConfig& requested,
     keys.emplace_back("dns1");
   if (driftStr(live.network.dns2, requested.network.dns2))
     keys.emplace_back("dns2");
+  if (live.network.wifi_reboot_timeout_min !=
+      requested.network.wifi_reboot_timeout_min)
+    keys.emplace_back("wifiRebootTimeout");
   if (live.sntp.enabled != requested.sntp.enabled)
     keys.emplace_back("sntpEnabled");
   if (driftStr(live.sntp.server, requested.sntp.server))

@@ -18,6 +18,7 @@ TEST_CASE("AppConfig reset provides migration-safe defaults", "[app_config]") {
   REQUIRE(std::string(cfg.sntp.server.c_str()) == "pool.ntp.org");
   REQUIRE(std::string(cfg.sntp.timezone.c_str()) == "UTC0");
   REQUIRE(std::string(cfg.mqtt_ha.thing_name.c_str()) == "esp-eBus");
+  REQUIRE(cfg.network.wifi_reboot_timeout_min == 15);
 
   // reset() ships test WiFi credentials, so the default snapshot validates
   REQUIRE(cfg.isValid() == true);
@@ -47,6 +48,10 @@ TEST_CASE("AppConfig isValid rejects out-of-range values", "[app_config]") {
 
   bad = cfg;
   bad.bus.window_us = 4425;  // Above tZmax - guard
+  REQUIRE(bad.isValid() == false);
+
+  bad = cfg;
+  bad.network.wifi_reboot_timeout_min = 1441;
   REQUIRE(bad.isValid() == false);
 
   bad = cfg;

@@ -113,6 +113,24 @@ TEST_CASE("AppConfigLoader load overlays stored keys on defaults",
   REQUIRE(loader.load(loaded) == true);
   REQUIRE(loaded.pwm.value == 210);
   REQUIRE(loaded.bus.window_us == 4350);
+  REQUIRE(loaded.network.wifi_reboot_timeout_min == 15);
+}
+
+TEST_CASE("AppConfigLoader keeps wifiRebootTimeout 0 (disabled)",
+          "[config_nvs]") {
+  config_manager.resetConfig();
+  AppConfig written;
+  written.reset();
+  written.network.wifi_reboot_timeout_min = 0;
+  AppConfigLoader loader(config_manager);
+  REQUIRE(loader.save(written) == true);
+
+  AppConfig loaded;
+  REQUIRE(loader.load(loaded) == true);
+  REQUIRE(loaded.network.wifi_reboot_timeout_min == 0);
+
+  REQUIRE(loaded.mergeFlatJson(R"({"wifiRebootTimeout":"5"})") == true);
+  REQUIRE(loaded.network.wifi_reboot_timeout_min == 5);
 }
 
 TEST_CASE("Config API supplies firmware defaults and limits without secrets",

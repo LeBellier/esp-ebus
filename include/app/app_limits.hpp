@@ -37,6 +37,13 @@ inline constexpr uint8_t min = 1;
 inline constexpr uint8_t max = 255;
 }  // namespace Pwm
 
+// --- Network ---
+namespace Network {
+// Reboot when the STA link stays down this long (minutes); 0 disables.
+inline constexpr uint16_t wifi_reboot_timeout_default_min = 15;
+inline constexpr uint16_t wifi_reboot_timeout_max_min = 1440;
+}  // namespace Network
+
 // --- Bus / eBUS Protocol ---
 namespace Bus {
 inline constexpr uint16_t window_min_us = 4332;

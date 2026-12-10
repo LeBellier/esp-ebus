@@ -23,6 +23,8 @@ struct AppConfig {
     ebus::FixedString<16> netmask;
     ebus::FixedString<16> dns1;
     ebus::FixedString<16> dns2;
+
+    uint16_t wifi_reboot_timeout_min = 0;  // 0 = disabled
   } network;
 
   struct Sntp {

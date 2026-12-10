@@ -5,6 +5,7 @@
 #include <driver/gpio.h>
 #include <esp_event.h>
 #include <esp_netif.h>
+#include <esp_system.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -32,6 +33,58 @@ bool wifiApHasConnectedClients() {
   wifi_sta_list_t sta_list{};
   esp_err_t ret = esp_wifi_ap_get_sta_list(&sta_list);
   return ret == ESP_OK && sta_list.num > 0;
+}
+
+// Reboot watchdog: the STA driver already retries on every disconnect, so
+// this only catches a wedged radio/stack. Like ESPHome's wifi reboot_timeout
+// (default 15 min), but kept active alongside the fallback AP: the reboot is
+// held off while a client is on the AP, so reconfiguration stays possible.
+constexpr uint64_t wifi_watchdog_period_us = 10ULL * 1000 * 1000;
+esp_timer_handle_t wifi_watchdog_timer = nullptr;
+int64_t wifi_reboot_timeout_us = 0;
+int64_t sta_down_since_us = 0;
+
+void wifiWatchdogCallback(void* arg) {
+  (void)arg;
+  if (WifiNetworkManager::isStaConnected() || wifiApHasConnectedClients()) {
+    sta_down_since_us = 0;
+    return;
+  }
+  const int64_t now = esp_timer_get_time();
+  if (sta_down_since_us == 0) {
+    sta_down_since_us = now;
+    return;
+  }
+  if (now - sta_down_since_us < wifi_reboot_timeout_us) return;
+
+  char buf[64];
+  snprintf(buf, sizeof(buf), "STA down for %lld s, rebooting",
+           static_cast<long long>((now - sta_down_since_us) / 1000000));
+  logger.error(buf);
+  vTaskDelay(pdMS_TO_TICKS(200));  // let the log line flush
+  esp_restart();
+}
+
+void startWifiWatchdog(int32_t timeout_min) {
+  if (timeout_min <= 0) {
+    logger.info("WiFi reboot watchdog disabled");
+    return;
+  }
+  if (wifi_watchdog_timer != nullptr) return;
+  wifi_reboot_timeout_us = static_cast<int64_t>(timeout_min) * 60 * 1000000;
+  esp_timer_create_args_t args{};
+  args.callback = &wifiWatchdogCallback;
+  args.name = "wifi_wd";
+  if (esp_timer_create(&args, &wifi_watchdog_timer) != ESP_OK ||
+      esp_timer_start_periodic(wifi_watchdog_timer, wifi_watchdog_period_us) !=
+          ESP_OK) {
+    logger.warn("WiFi reboot watchdog start failed");
+    return;
+  }
+  char buf[64];
+  snprintf(buf, sizeof(buf), "WiFi reboot watchdog: %ld min",
+           static_cast<long>(timeout_min));
+  logger.info(buf);
 }
 }  // namespace
 
@@ -213,6 +266,13 @@ void WifiNetworkManager::begin(ConfigManager* config_manager) {
   // below WiFi priority (including the bus thread) at the worst moment.
   esp_wifi_set_ps(WIFI_PS_NONE);
   esp_wifi_connect();
+
+  startWifiWatchdog(
+      config_manager_ != nullptr
+          ? config_manager_->readInt(
+                "wifiRebootTimeout",
+                app::limits::Network::wifi_reboot_timeout_default_min)
+          : app::limits::Network::wifi_reboot_timeout_default_min);
 }
 
 uint32_t WifiNetworkManager::getLastConnect() { return last_connect_; }

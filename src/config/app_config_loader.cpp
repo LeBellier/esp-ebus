@@ -53,6 +53,13 @@ bool AppConfigLoader::load(AppConfig& config) {
                               config_manager_.readString("dns1"));
   assignFixedStringIfNotEmpty(config.network.dns2,
                               config_manager_.readString("dns2"));
+  // 0 is a meaningful value (disabled): only a missing key falls back.
+  {
+    const int32_t timeout = config_manager_.readInt(
+        "wifiRebootTimeout", config.network.wifi_reboot_timeout_min);
+    if (timeout >= 0 && timeout <= 0xFFFF)
+      config.network.wifi_reboot_timeout_min = static_cast<uint16_t>(timeout);
+  }
 
   // SNTP
   config.sntp.enabled = config_manager_.readBool("sntpEnabled");
@@ -120,6 +127,9 @@ bool AppConfigLoader::save(const AppConfig& config) {
   ok &= config_manager_.writeString("netmask", config.network.netmask.c_str());
   ok &= config_manager_.writeString("dns1", config.network.dns1.c_str());
   ok &= config_manager_.writeString("dns2", config.network.dns2.c_str());
+  ok &= config_manager_.writeString(
+      "wifiRebootTimeout",
+      std::to_string(config.network.wifi_reboot_timeout_min));
 
   // SNTP
   ok &= config_manager_.writeString("sntpEnabled",

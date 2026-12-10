@@ -357,6 +357,8 @@ void ConfigManager::fetchConfig(const ebus::JsonChunkVisitor& visitor) {
       field("netmask", defaults.network.netmask.c_str());
       field("dns1", defaults.network.dns1.c_str());
       field("dns2", defaults.network.dns2.c_str());
+      numeric("wifiRebootTimeout", defaults.network.wifi_reboot_timeout_min, 0,
+              app::limits::Network::wifi_reboot_timeout_max_min);
       field("thingName", defaults.mqtt_ha.thing_name.c_str());
       field("sntpEnabled", defaults.sntp.enabled);
       field("sntpServer", defaults.sntp.server.c_str());
