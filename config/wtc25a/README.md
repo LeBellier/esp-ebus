@@ -9,10 +9,10 @@ The commands are split into three files in `config/wtc25a/`. Only the first one 
 | File | Contents | Load it? |
 |---|---|---|
 | `wtc25a.json` | **Active set (19 commands, 9 with write).** User-level values worth exposing: setpoints, holiday dates, DHW setpoints, burner/boiler broadcast, bus time. | Yes |
-| `wtc25a-installer.json` | **Installer settings (13 commands, 6 with write).** Parameters from the installer menu (`WTC/Installer/*`). Verified on the bus, but intentionally not exposed: changing them can damage the heating installation or its efficiency. | Only on purpose |
-| `wtc25a-unused.json` | **Unused values (16 commands, 2 with write).** Either not available on this installation (mixer circuit and floor drying: frozen values; missing sensors) or simply not useful (outside temperature, gradient, ...). | No |
+| `wtc25a-installer.json` | **Installer settings (13 commands, 5 with write).** Parameters from the installer menu (`WTC/Installer/*`). Verified on the bus, but intentionally not exposed: changing them can damage the heating installation or its efficiency. | Only on purpose |
+| `wtc25a-unused.json` | **Unused values (163 commands, 2 with write).** Keys 02–51: not available on this installation (mixer circuit and floor drying: frozen values; missing sensors) or simply not useful (outside temperature, gradient, ...). Keys 60–206: read-only commands taken from `aghulas/weishaupt-ebus`, not tested here (see "Commands added from weishaupt-ebus"). | No |
 
-All three files use the same format and can be merged or loaded separately. Total capacity of the adapter is **96 commands, of which at most 16 may have `write_cmd`**, and one HTTP request is limited to **8192 bytes**, so large sets must be uploaded in several parts. The string pool (2048 bytes) also limits the total length of keys and names.
+All three files use the same format and can be merged or loaded separately. Total capacity of the adapter is **96 commands, of which at most 16 may have `write_cmd`**, and one HTTP request is limited to **8192 bytes** (in practice a 4355-byte body was refused with `Invalid request body` on 17/12/2026: send about 8 commands at a time), so large sets must be uploaded in several parts. The string pool (2048 bytes) also limits the total length of keys and names.
 
 Keys come from one common numbering, so they are unique across the three files: loading several of them never collides, but together they must still fit the capacity limits above.
 
@@ -111,7 +111,7 @@ Verified on a real WTC 25-A: `NormalSetTemp`, `ReducedSetTemp`, `StartOfHoliday.
 | EndOfHoliday | 182 | Holiday end (day + month, read only) | `350902031E0104` | — | UINT16 ×2 |  | user |
 | EndOfHoliday.Day | 182 | Holiday end – day | `350902031E0102` | `350903041E01` | UINT16 | 0 = off · 1…31 | user |
 | EndOfHoliday.Month | 182 | Holiday end – month | `350902031F0102` | `350903041F01` | UINT16 | 0 = off · 1…12 | user |
-| HolidayTemp | 183 | Temperature during holidays (⚠ inconsistent write ID: `3509032D0102`) | `350902032D0102` | ⚠ to be checked | UINT16 | 0 frost protection · 1 reduced | user |
+| HolidayTemp | 142 | Temperature level during holidays (verified: followed a change on the display; the source's register `2D01` stayed at 0) | `350902033D0102` | `350903043D01` (untested here) | UINT16 | 0 frost protection · 1 reduced | user |
 
 ## User parameters – domestic hot water
 
@@ -131,15 +131,15 @@ Verified on a real WTC 25-A: `NormalSetTemp`, `ReducedSetTemp`, `StartOfHoliday.
 | Reduces | 350 | Reduced mode: frost protection or reduced temperature | `35090203320102` | `350903043201` | UINT16 | 0 frost protection · 1 reduced | installer |
 | MinSupplyTemperature | 351 | Minimum flow temperature | `350902032B0102` | `350903042B01` | INT16 /10 | °C | installer |
 | MaxSupplyTemperature | 352 | Maximum flow temperature | `35090203280002` | `350903042800` | INT16 /10 | °C | installer |
-| SwitchOnSetting | 353 | Switch-on delay | `35090203100102` | `350903041001` | UINT16 | min | installer |
-| SwitchOffSetting | 354 | Switch-off delay | `350902032E0102` | `350903042E01` | UINT16 | min | installer |
+| SwitchOnSetting | 383 | Maximum start optimisation (verified: raw 3 = 00:45 on the display) | `35090203100102` | `350903041001` (untested here) | UINT16 | quarter hours (raw × 15 min) | installer |
+| SwitchOffSetting | 354 | Switch-off delay (⚠ probably specific to the older WCM-FB, not checked) | `350902032E0102` | `350903042E01` | UINT16 | min | installer |
 
 ## Installer parameters – domestic hot water (36x–37x)
 
 | Name | Rep. | Description | Read | Write | Type | Unit / values | Level |
 |---|---|---|---|---|---|---|---|
 | DHWMode | 361 | DHW mode | `35090203350102` | `350903043501` | UINT16 | 0 DHW program · 1 24 h · 2 DHW before heating | installer |
-| MaxDHWTemp | 362 | Maximum DHW temperature | `35090203340102` | `350903043401` | INT16 /10 | °C | installer |
+| MaxDHWTemp | 391 | Maximum DHW temperature (verified: 60.0 as on the display; the source's register `3401` returns no value) | `35090203810102` | — (untested) | INT16 /10 | °C | installer |
 | LegionnairesFunction | 363 | Legionella protection (address to be checked in the source) | `35090203010102` | `350903040101` | UINT16 | 0 off · other = weekday (undocumented) | installer |
 | TypeOfConstruction | 371 | Building type | `35090203280102` | `350903042801` | UINT16 | 0 heavy · 1 light | installer |
 
@@ -161,7 +161,7 @@ Not part of the source's device file. These values were frozen on the reference 
 
 ## Time programs (address 35, read and write) – 105 values
 
-5 programs × 7 days × 3 slots. **Read**: `35090203` + `DS` + `PP` + `02`. **Write**: `35090304` + `DS` + `PP` + start + end. Not included in the command files.
+5 programs × 7 days × 3 slots. **Read**: `35090203` + `DS` + `PP` + `02`. **Write**: `35090304` + `DS` + `PP` + start + end. Included read-only in `wtc25a-unused.json` (keys 102–206).
 
 | Program | PP | Weishaupt parameters |
 |---|---|---|
@@ -172,8 +172,30 @@ Not part of the source's device file. These values were frozen on the reference 
 | Circulation pump (`ZP`) | `1A` | 161–167 |
 
 `DS` = day (tens) + slot (units: 1 → `0`, 2 → `1`, 3 → `2`): Monday `10 11 12`, Tuesday `20 21 22`, Wednesday `30 31 32`, Thursday `40 41 42`, Friday `50 51 52`, Saturday `60 61 62`, Sunday `70 71 72`.
-Value: 2 bytes, start then end, in quarter hours since midnight (`18` = 06:00, `58` = 22:00, `60` = 24:00).
+Value: 2 bytes, start then end (⚠ `weishaupt-ebus` documents the opposite, end then start, and the JSON follows it; not checked here), in quarter hours since midnight (`18` = 06:00, `58` = 22:00, `60` = 24:00).
 Example, HP3, Wednesday, slot 2: read `35090203311602`.
+
+## Commands added from weishaupt-ebus (keys 60–206, untested)
+
+Source: definitions 3.4.0 of [aghulas/weishaupt-ebus](https://github.com/aghulas/weishaupt-ebus), for the devices present here: room unit `35`, gas boiler `08` with software 03.15, and broadcasts. His `50 22` reads are written as `09 02` reads of the same register. All are read only; the format was accepted by the adapter (`commands/evaluate`), but **no value has been read on this installation yet**.
+
+| Keys | Contents |
+|---|---|
+| 60–64 | Weighted outside temperature, room thermostat temperature, circuit type (0 floor base · 1 floor · 2 radiator 60 · 3 radiator 70 · 4 convector · 5 universal), control variation (0 constant · 1 outside · 2 outside and room · 3 room), frost protection limit |
+| 65–66 | Holiday start / end year (two digits, 0 = no period) |
+| 67–70 | DHW: loading priority (0 priority · 1 sliding · 2 parallel), reduced setpoint, legionella setpoint, circulation time (s) |
+| 71–82 | Room unit version, clock, summer time dates |
+| 83–91 | Fault log of the room unit (`Id` selects the entry, 0 = most recent) |
+| 92–94 | Boiler `08`: P42 / P43, P30, P20 |
+| 95 | Status broadcast, remaining fields: status byte, storage tank temperature, outside temperature with decimals, weighted outside temperature |
+| 96 | Heat request of the room unit (`30` → `f1`) |
+| 97–98 | Bus date, outside temperature and seconds (hex values are BCD) |
+| 99–101 | Standard eBUS broadcasts (`08 00`, `08 01`, `08 02`), possibly never sent here; one field each is left out (4 fields maximum) |
+| 102–206 | Time programs: 5 programs × 7 days × 3 slots, raw quarter hours (`× 15 min`); bit 7 set (value ≥ 128) = slot disabled |
+
+- The whole file does not fit in the adapter (96 commands, 2048-byte string pool): load only the commands you need.
+- Left out: commands for devices that are not on this bus (system manager, heating modules, other boilers), the grouped holiday reads (same values as the single ones), and write commands (untested here).
+- The flame, gas valve and pump bits of the status broadcast are already in `status2` / `status3` (key 57).
 
 ## Addresses 08 (combustion controller) and f6 – read only
 

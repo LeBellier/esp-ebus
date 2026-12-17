@@ -1,17 +1,20 @@
 # Régulation de la chaudière WTC par Home Assistant
 
-État au 28/11/2026. Le journal détaillé (constats, tests, modifications) est dans la vue HA **Simulation chaudière**.
+État au 17/12/2026. Le journal détaillé (constats, tests, modifications) est dans la vue HA **Simulation chaudière**.
 
 ## Principe retenu
 
-Le régulateur WTC (eBUS `35`, maître `30`) reste en place : il applique sa courbe, gère l'eau chaude et le hors-gel. HA ne fait qu'écrire ses deux consignes. Remplacer complètement le régulateur (scénario B, en bas) est écarté pour l'instant.
+Le régulateur WTC (eBUS `35`, maître `30`) reste en place : il applique sa courbe, gère l'eau chaude et le hors-gel. HA ne fait qu'écrire ses consignes (surtout la normale). Remplacer complètement le régulateur (scénario B, en bas) est écarté pour l'instant.
 
-- **Programme du régulateur (Prog1)** : consigne normale de 6h00 à 20h30, réduite la nuit. On ne le change pas.
+- **Régulateur en mode normal permanent** depuis le 01/12/2026 : seule la consigne normale compte, la réduite reste à 14 °C. Le programme horaire Prog1 (6h00–20h30) n'est plus utilisé.
 - **Thermostats HA** : `generic_thermostat`, un par pièce, preset confort à 6h00 et nuit à 22h00 (automatisations « Chauffe Mode jour/nuit »).
-- **`Chaudiere - relance`** (automatisation, mode restart) :
-  - une pièce demande de la chaleur → normale = 19 + 3, puis réduite = 14 + 3 (24 °C max) ;
-  - aucune demande → réduite = 14, puis normale = ambiance du régulateur − 1,5 °C (arrondie à 0,5, jamais sous la réduite ni sous 14 °C). Le thermostat du régulateur coupe alors la pompe ;
-  - chaque écriture est vérifiée à la relecture : attente 2 min, 3 essais, notification en cas d'échec.
+- **`Chaudiere - regulation couloir`** (automatisation active, `automation.chaudiere_regulation_couloir`, mode restart) :
+  - une pièce demande de la chaleur → normale = ambiance du régulateur (couloir) + décalage + gain × D, où D est le plus grand écart consigne − mesure des 6 thermostats en chauffe ; bornée entre 14 °C et le plafond, arrondie à 0,5 ;
+  - aucune demande → normale = ambiance du régulateur − 1,5 °C (arrondie à 0,5 vers le bas, au moins 14 °C). Le thermostat du régulateur coupe alors la pompe ;
+  - réglages `input_number.chaudiere_regulation_…` au 17/12/2026 : `decalage_couloir` 3, `gain_ecart` 1,5, `plafond` 20 (historique dans [analyse-chauffage.md](analyse-chauffage.md)) ;
+  - recalcul toutes les 10 min, et tout de suite si un réglage change, au retour de l'eBUS ou au démarrage de HA ;
+  - n'écrit que si la valeur change, puis attend la relecture **6 min** au plus. En cas d'échec : notification, et nouvel essai au recalcul suivant. Mesuré le 17/12/2026 : confirmation en 4 min 30 environ.
+- **`Chaudiere - relance`** : ancienne automatisation, **désactivée**. Ne pas activer les deux en même temps : elles écrivent la même consigne.
 - **Simulation** : une régulation continue (PI sur la pièce la plus froide) tourne en parallèle sans rien écrire, pour comparer.
 
 ## Règles du régulateur (établies par essais)
@@ -26,7 +29,7 @@ Le régulateur WTC (eBUS `35`, maître `30`) reste en place : il applique sa cou
 
 - Firmware `esp-ebus-firmware` compilé localement (ce dépôt ; commandes de la WTC 25-A dans [config/wtc25a/](../)). API HTTP `/api/v1/…` sans authentification.
 - Écriture uniquement via des commandes déclarées (`write_cmd` + valeur), pas de télégramme brut. 16 commandes avec écriture au maximum.
-- **Pas de relecture immédiate après une écriture** : la valeur est relue au cycle suivant. Consignes normale (clé 36) et réduite (clé 41) relues toutes les 60 s, limites 14–30 °C et 10–30 °C.
+- **Pas de relecture immédiate après une écriture** : la valeur est relue au cycle suivant. Consignes normale (clé 36) et réduite (clé 41) relues toutes les 300 s (60 s du 28/11 au 01/12/2026), limites 14–30 °C et 10–30 °C. Toute vérification d'écriture doit donc attendre plus de 5 min.
 - Les 18,6 % d'erreurs viennent du décodage passif des `0507` du régulateur, pas du câblage (0 erreur en émission).
 
 ## Points ouverts

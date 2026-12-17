@@ -4,6 +4,14 @@ Journal d'analyse et d'optimisation de la consommation de gaz. Ajouter les nouve
 entrées en haut de la section « Historique des changements ».
 Principe de la régulation par HA : voir [etude-regulation-home-assistant.md](etude-regulation-home-assistant.md).
 
+**Pour toute analyse de consommation, partir de Gazpar** (`sensor.gazpar2`, intégration `gazpar`,
+déjà dans le tableau Énergie de HA). Utiliser l'attribut `daily` de l'entité (kWh, m³ et
+`temperature_degC` de GrDF par jour) plutôt que les statistiques HA, qui arrivent par paquets
+(jours à 0 puis jours doublés). Données publiées avec 1 à 2 jours de retard.
+Comparer à température extérieure égale : régression kWh/jour = a + b × T sur une période de réglage
+stable, puis écart du jour mesuré au modèle. Eau chaude seule ≈ 5,3 kWh/jour (moyenne juillet–août 2026).
+Les indicateurs eBUS (démarrages, charge brûleur) servent à expliquer, pas à mesurer le gaz.
+
 ## Contexte de l'installation (au 10/12/2026)
 
 - Chaudière Weishaupt à condensation + régulateur WTC, lus/écrits via l'adaptateur esp-eBus (MQTT → HA).
@@ -22,7 +30,7 @@ Principe de la régulation par HA : voir [etude-regulation-home-assistant.md](et
   - Plafond 22 ≈ départ 65 °C (d'après la description de l'automatisation).
 - Ancienne automatisation « Chaudiere - relance » : désactivée (ne pas activer les deux en même temps).
 - Eau chaude sanitaire : consigne 50 °C, charges vers 6 h et 18 h (départ ~70 °C pendant la charge).
-- Aucun compteur de gaz dans HA (au 10/12/2026).
+- Compteur de gaz : Gazpar dans HA (`sensor.gazpar2`), consommation journalière avec 1 à 2 jours de retard.
 
 ## Constats du 10/12/2026 (données des 24 h et des 14 jours précédents)
 
@@ -112,7 +120,7 @@ P 37 (puissance max, avec contrôle de combustion), P 42/43 (pompe), P 50/51 (ea
 2. Gain 3 → 1–1,5. **Fait le 10/12 (1,5).**
 3. Remplacer la relance brutale du matin par une relance progressive (démarrer vers 5 h 30, consigne modérée).
 4. Mesurer : compteur de démarrages par jour et temps de marche par jour (**faits le 10/12**),
-   consommation de gaz (intégration GRDF/Gazpar si compteur Gazpar).
+   consommation de gaz : Gazpar déjà présent dans HA (`sensor.gazpar2`).
 
 ### B. Chaudière / régulateur (installateur ou eBUS)
 Détail des paramètres dans « Paramètres de la chaudière et du régulateur ».
@@ -138,6 +146,7 @@ objectif < 20–30 démarrages par jour.
 
 | Indicateur | Entité | Avant (10/12/2026) | Objectif |
 |---|---|---|---|
+| **Gaz / jour (indicateur principal)** | `sensor.gazpar2`, attribut `daily` (kWh + température GrDF) | 88 kWh à 6,5 °C (10/12) ; modèle 06–10/12 : 97,6 − 1,65 × T ; modèle 28/11–05/12 : 82,5 − 3,76 × T | baisser à température égale, sans perte de confort |
 | Démarrages brûleur / jour | `sensor.esp_ebus_chaudiere_demarrages_bruleur_aujourd_hui` (history_stats, compte les passages à `Running` depuis minuit) | 87 / 24 h (79 entre minuit et 20 h) | < 20–30 |
 | Temps de marche brûleur / jour | `sensor.esp_ebus_chaudiere_temps_de_marche_bruleur_aujourd_hui` (history_stats, heures en `Running` depuis minuit) | ≈ 7,2 h / 24 h | moins d'heures à confort égal, en marches plus longues |
 | Départ max | `sensor.esp_ebus_boiler_temperature_flow` | 65–70 °C | ≤ 55 °C |
@@ -146,6 +155,42 @@ objectif < 20–30 démarrages par jour.
 | Confort pièces | climate.* (current_temperature vs temperature) | OK, souvent +1 °C | à garder ≥ consigne |
 
 ## Historique des changements
+
+- **14/12/2026** – Bilan (aucun changement de réglage). Gazpar connu jusqu'au 12/12 (le plafond 20 n'y est pas encore).
+  - Gaz normalisé par l'écart intérieur − extérieur : (kWh du jour − 5,3) ÷ (moyenne des 6 pièces − T ext).
+
+    | Période | Réglage | kWh/K (T GrDF) | kWh/K (sonde rue) | Pièces (moy.) |
+    |---|---|---|---|---|
+    | 29/11–05/12 | relance 21, puis couloir plafond 16 | **4,3** | **5,1** | 17,8–18,5 |
+    | 06–10/12 | gain 3, plafond 22–25 | 5,7 | 6,0 | 17,6–17,9 |
+    | 11–12/12 | gain 1,5, plafond 22, P 34/P 32 | 5,9 | 6,5 | 18,2 |
+
+    Environ +25–35 % par rapport au 29/11–05/12, sans pièces plus froides à cette période. 11–12/12 : 2 jours seulement (12/12 = samedi).
+  - Pompe : ~9–10 h/jour les 01–03/12, 14–18 h/jour depuis le 05/12. 13/12 : 43 démarrages, brûleur 8,4 h
+    (marche moyenne 12 min), pompe 13,6 h, 8 charges ECS (1,6 h).
+  - Salle de jeux (confort 18,5, la plus haute des 6) : max 18,15 °C le 13/12, jamais à sa consigne, puis 16,7 °C de 19 h à 21 h
+    (après le plafond 20, ou fin du soleil) → demande quasi continue de 6 h à 22 h : c'est elle qui fait tourner la pompe.
+  - Pièces sans thermostat HA plus chaudes depuis le 11/12 (moyennes journalières) : bureau 15,5–16,0 → 16,4–17,1 ;
+    Ch Marceau bas 15,5–16,2 → 17,4–18,2 ; Ch Agathe bas 13,8–16,6 → 16,3–17,4. Salon 19,3–19,4 pour une consigne de 18.
+  - Hypothèse : le gaz suit surtout la durée de circulation (pompe longue = pièces non régulées chauffées), plus que
+    la température de départ. Pistes proposées, non appliquées : robinets des pièces non régulées, salle de jeux 18,5 → 18
+    (ou radiateur à vérifier), essai de 4–5 jours avec « Chaudiere - relance » à la place de « regulation couloir », comparé en kWh/K.
+
+- **13/12/2026 ~14 h 30** – `input_number.chaudiere_regulation_plafond` 22 → **20** (gain 1,5 et décalage 3 inchangés).
+  But : couper le pic de consigne de départ (62–64 °C) à la relance de 6 h. Retour arrière : remettre 22.
+  À vérifier : Gazpar à température égale (modèle 06–10/12 et jour du 11/12 : 76 kWh à 6,9 °C),
+  consigne de départ max le matin, pièces à consigne avant le lever. Prochaine étape prévue dans 2–3 jours :
+  P 50 20 → 15 K et P 51 −3 → −6 K à l'écran de la chaudière.
+- **13/12/2026** – Bilan des réglages du 10/12 au soir (aucun changement de réglage ce jour).
+  Gazpar trouvé dans HA (`sensor.gazpar2`) : il devient l'indicateur principal (voir en tête de fichier).
+  - Démarrages : 87 (10/12) → 50 (11/12) → ≥ 48 (12/12) ; à 6,2 °C dehors les deux jours (10 et 12/12) : −45 %.
+    En journée, un démarrage toutes les 15–20 min au lieu de 7–8 min. Confort des pièces OK.
+  - Gaz (Gazpar) : 88 kWh le 10/12 (6,5 °C) → 76 kWh le 11/12 (6,9 °C). Environ −12 % par rapport
+    au modèle de la période 06–10/12 (gain 3, plafond 25), mais environ +35 % par rapport à la période
+    28/11–05/12 (plafond 16). Le surcoût vient de la hausse gain/plafond des 06–07/12.
+  - Toujours mauvais : départ à 70–71 °C (charges ECS vers 5 h, 13 h, 15 h, 19 h, P 31 ne les limite pas)
+    et consigne de départ à 62–64 °C à la relance de 6 h (normale au plafond 22 de 6 h à 7 h 45).
+  - À voir : confort avec le plafond 16 avant le 06/12 ; données Gazpar du 12 et 13/12.
 
 - **10/12/2026 ~22 h** – Documents d'installation déplacés du dépôt ebusd-configuration-weishaupt vers
   `esp-ebus-firmware/config/wtc25a/installation/` (CLAUDE.md à la racine du firmware).

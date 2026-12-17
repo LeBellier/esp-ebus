@@ -33,7 +33,7 @@ Source : fichiers `weishaupt/*.inc` et `_templates.csv` du dépôt [ebusd-config
 | **Utilisateur – vacances** | | | | | |
 | StartOfHoliday.Day / .Month | 181 | `1B0102` / `1C0102` | `1B01` / `1C01` | UIN | 0 = off ; jour 1–31, mois 1–12 |
 | EndOfHoliday.Day / .Month | 182 | `1E0102` / `1F0102` | `1E01` / `1F01` | UIN | idem |
-| HolidayTemp | 183 | `2D0102` | à vérifier | UIN | 0 hors-gel, 1 réduit |
+| HolidayTemp | 142 | `3D0102` | `3D01` (non testé) | UIN | 0 hors-gel, 1 réduit (vérifié à l'écran le 17/12/2026 ; `2D01` ne suit pas) |
 | **Utilisateur – eau chaude** | | | | | |
 | DHWSetpoint | 176 | `130002` | `1300` | SIN÷10 | °C |
 | DHWMin | 177 | `330102` | `3301` | SIN÷10 | °C |
@@ -44,10 +44,11 @@ Source : fichiers `weishaupt/*.inc` et `_templates.csv` du dépôt [ebusd-config
 | RoomThermostat | 344 | `1C0A02` | `1C0A` | SIN | °C |
 | Reduces | 350 | `320102` | `3201` | UIN | 0 hors-gel, 1 réduit |
 | Min / MaxSupplyTemperature | 351 / 352 | `2B0102` / `280002` | `2B01` / `2800` | SIN÷10 | °C |
-| SwitchOn / SwitchOffSetting | 353 / 354 | `100102` / `2E0102` | `1001` / `2E01` | UIN | min |
+| SwitchOnSetting (optimisation d'enclenchement max.) | 383 | `100102` | `1001` (non testé) | UIN | quarts d'heure : 3 = 00:45 (vérifié à l'écran le 17/12/2026) |
+| SwitchOffSetting | 354 | `2E0102` | `2E01` | UIN | min ; registre probablement propre à l'ancien WCM-FB, non vérifié |
 | **Chauffagiste – eau chaude** | | | | | |
 | DHWMode | 361 | `350102` | `3501` | UIN | 0 programme, 1 24 h, 2 avant chauffage |
-| MaxDHWTemp | 362 | `340102` | `3401` | SIN÷10 | °C |
+| MaxDHWTemp | 391 | `810102` | — (non testé) | SIN÷10 | °C ; 60,0 vérifié à l'écran le 17/12/2026 ; `3401` ne renvoie aucune valeur |
 | LegionnairesFunction | 363 | `010102` | `0101` | UIN | 0 off (adresse à vérifier) |
 | TypeOfConstruction | 371 | `280102` | `2801` | UIN | 0 lourde, 1 légère |
 
