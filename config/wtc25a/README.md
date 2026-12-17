@@ -10,7 +10,7 @@ The commands are split into three files in `config/wtc25a/`. Only the first one 
 |---|---|---|
 | `wtc25a.json` | **Active set (19 commands, 9 with write).** User-level values worth exposing: setpoints, holiday dates, DHW setpoints, burner/boiler broadcast, bus time. | Yes |
 | `wtc25a-installer.json` | **Installer settings (13 commands, 5 with write).** Parameters from the installer menu (`WTC/Installer/*`). Verified on the bus, but intentionally not exposed: changing them can damage the heating installation or its efficiency. | Only on purpose |
-| `wtc25a-unused.json` | **Unused values (163 commands, 2 with write).** Keys 02–51: not available on this installation (mixer circuit and floor drying: frozen values; missing sensors) or simply not useful (outside temperature, gradient, ...). Keys 60–206: read-only commands taken from `aghulas/weishaupt-ebus`, not tested here (see "Commands added from weishaupt-ebus"). | No |
+| `wtc25a-unused.json` | **Unused values (163 commands, 2 with write).** Keys 02–51: not available on this installation (mixer circuit and floor drying: frozen values; missing sensors) or simply not useful (outside temperature, gradient, ...). Keys 60–206: read-only commands taken from `aghulas/weishaupt-ebus`, read once here on 17/12/2026 except most time programs (see "Commands added from weishaupt-ebus"). | No |
 
 All three files use the same format and can be merged or loaded separately. Total capacity of the adapter is **96 commands, of which at most 16 may have `write_cmd`**, and one HTTP request is limited to **8192 bytes** (in practice a 4355-byte body was refused with `Invalid request body` on 17/12/2026: send about 8 commands at a time), so large sets must be uploaded in several parts. The string pool (2048 bytes) also limits the total length of keys and names.
 
@@ -161,7 +161,7 @@ Not part of the source's device file. These values were frozen on the reference 
 
 ## Time programs (address 35, read and write) – 105 values
 
-5 programs × 7 days × 3 slots. **Read**: `35090203` + `DS` + `PP` + `02`. **Write**: `35090304` + `DS` + `PP` + start + end. Included read-only in `wtc25a-unused.json` (keys 102–206).
+5 programs × 7 days × 3 slots. **Read**: `35090203` + `DS` + `PP` + `02`. **Write**: `35090304` + `DS` + `PP` + end + start. Included read-only in `wtc25a-unused.json` (keys 102–206).
 
 | Program | PP | Weishaupt parameters |
 |---|---|---|
@@ -172,12 +172,12 @@ Not part of the source's device file. These values were frozen on the reference 
 | Circulation pump (`ZP`) | `1A` | 161–167 |
 
 `DS` = day (tens) + slot (units: 1 → `0`, 2 → `1`, 3 → `2`): Monday `10 11 12`, Tuesday `20 21 22`, Wednesday `30 31 32`, Thursday `40 41 42`, Friday `50 51 52`, Saturday `60 61 62`, Sunday `70 71 72`.
-Value: 2 bytes, start then end (⚠ `weishaupt-ebus` documents the opposite, end then start, and the JSON follows it; not checked here), in quarter hours since midnight (`18` = 06:00, `58` = 22:00, `60` = 24:00).
+Value: 2 bytes, **end then start** (checked on 17/12/2026: HP1 Monday slot 1 reads `52 18` = 20:30 / 06:00; the source documented the opposite), in quarter hours since midnight (`18` = 06:00, `58` = 22:00, `60` = 24:00).
 Example, HP3, Wednesday, slot 2: read `35090203311602`.
 
-## Commands added from weishaupt-ebus (keys 60–206, untested)
+## Commands added from weishaupt-ebus (keys 60–206)
 
-Source: definitions 3.4.0 of [aghulas/weishaupt-ebus](https://github.com/aghulas/weishaupt-ebus), for the devices present here: room unit `35`, gas boiler `08` with software 03.15, and broadcasts. His `50 22` reads are written as `09 02` reads of the same register. All are read only; the format was accepted by the adapter (`commands/evaluate`), but **no value has been read on this installation yet**.
+Source: definitions 3.4.0 of [aghulas/weishaupt-ebus](https://github.com/aghulas/weishaupt-ebus), for the devices present here: room unit `35`, gas boiler `08` with software 03.15, and broadcasts. His `50 22` reads are written as `09 02` reads of the same register. All are read only; the format was accepted by the adapter (`commands/evaluate`), and keys 60–102 were read on this installation on 17/12/2026 (results below). Keys 103–206 (the other time slots) were not read.
 
 | Keys | Contents |
 |---|---|
@@ -192,6 +192,14 @@ Source: definitions 3.4.0 of [aghulas/weishaupt-ebus](https://github.com/aghulas
 | 97–98 | Bus date, outside temperature and seconds (hex values are BCD) |
 | 99–101 | Standard eBUS broadcasts (`08 00`, `08 01`, `08 02`), possibly never sent here; one field each is left out (4 fields maximum) |
 | 102–206 | Time programs: 5 programs × 7 days × 3 slots, raw quarter hours (`× 15 min`); bit 7 set (value ≥ 128) = slot disabled |
+
+Results of 17/12/2026:
+
+- **Agree with a known value**: version 196.33, clock and date, P20 = 0, P30 = 8, P43 = 70, outside temperature 8 °C, bus date, HP1 Monday slot 1 (06:00–20:30).
+- **Plausible, not compared with the display**: circuit type 2 (radiator 60), control variation 2 (outside and room), frost protection limit 1 °C, holiday years 26 / 26, DHW priority 0, reduced DHW setpoint 40 °C, circulation time 180 s, summer time 25/03 and 25/10, P42 = 30 %, fault log entry 0 (code 0, 10/11/2025 13:02; type and device not available).
+- **No value**: room thermostat temperature (61), legionella setpoint (69), storage tank temperature (95), modulation (96), bus seconds (98, `ff`). Most likely not available on this installation.
+- **Never seen in 130 s**: standard broadcasts 99–101.
+- With `interval` 3600 the adapter spreads the first reads over the hour: use 60 for a quick test.
 
 - The whole file does not fit in the adapter (96 commands, 2048-byte string pool): load only the commands you need.
 - Left out: commands for devices that are not on this bus (system manager, heating modules, other boilers), the grouped holiday reads (same values as the single ones), and write commands (untested here).

@@ -59,5 +59,5 @@ Paramètres 355–383 (circuit mélangé, séchage de chape) : définis dans `hc
 5 programmes × 7 jours × 3 plages. ID = `DS` + `PP`.
 - `PP` : `14` chauffage 1 (Prog1), `15` chauffage 2, `16` chauffage 3, `17` eau chaude, `1A` circulation.
 - `DS` : jour (1 = lundi … 7 = dimanche) puis plage (0, 1, 2). Ex. mercredi plage 2 = `31`.
-- Valeur : 2 octets, début puis fin, en quarts d'heure depuis minuit (`18` = 06:00, `52` = 20:30, `60` = 24:00).
+- Valeur : 2 octets, **fin puis début** (vérifié le 17/12/2026 : Prog1 lundi plage 1 = `52 18`, soit 20:30 / 06:00), en quarts d'heure depuis minuit (`18` = 06:00, `52` = 20:30, `60` = 24:00).
 - Exemple : lire Prog1 mercredi plage 2 = `35 0902 03 3114 02`.
